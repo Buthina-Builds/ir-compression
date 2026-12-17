@@ -1,0 +1,71 @@
+{
+  "dataset": "scifact",
+  "query_mode": "compressed",
+  "k": 100,
+  "env": {
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "threads": 1,
+    "faiss": "1.16.1"
+  },
+  "results": [
+    {
+      "method": "fp32",
+      "query_mode": "fp32",
+      "params": {},
+      "R@100": 0.925,
+      "RR@10": 0.6047248677248677,
+      "nDCG@10": 0.6450816521455768,
+      "corpus_codes_mb": 7.59228515625,
+      "overhead_mb": 0.0,
+      "total_mb": 7.59228515625,
+      "compression_ratio": 1.0,
+      "codes_compression_ratio": 1.0,
+      "latency_ms_per_query": 0.7507502533333839
+    },
+    {
+      "method": "int8_symq",
+      "query_mode": "compressed",
+      "params": {},
+      "R@100": 0.925,
+      "RR@10": 0.6065026455026455,
+      "nDCG@10": 0.6460553691225416,
+      "corpus_codes_mb": 1.8980712890625,
+      "overhead_mb": 0.00146484375,
+      "total_mb": 1.8995361328125,
+      "compression_ratio": 3.996915365336418,
+      "codes_compression_ratio": 4.0,
+      "latency_ms_per_query": 1.242530163333413
+    },
+    {
+      "method": "binary_symq",
+      "query_mode": "compressed",
+      "params": {},
+      "R@100": 0.8783333333333333,
+      "RR@10": 0.554371693121693,
+      "nDCG@10": 0.5881392090783192,
+      "corpus_codes_mb": 0.2372589111328125,
+      "overhead_mb": 0.0,
+      "total_mb": 0.2372589111328125,
+      "compression_ratio": 32.0,
+      "codes_compression_ratio": 32.0,
+      "latency_ms_per_query": 0.08961518666713648
+    },
+    {
+      "method": "pq_m96_symq",
+      "query_mode": "compressed",
+      "params": {
+        "M": 96,
+        "nbits": 8
+      },
+      "R@100": 0.9116666666666666,
+      "RR@10": 0.600382275132275,
+      "nDCG@10": 0.6387952200462144,
+      "corpus_codes_mb": 0.474517822265625,
+      "overhead_mb": 0.375,
+      "total_mb": 0.849517822265625,
+      "compression_ratio": 8.937169953658799,
+      "codes_compression_ratio": 16.0,
+      "latency_ms_per_query": 0.5332854933332479
+    }
+  ]
+}

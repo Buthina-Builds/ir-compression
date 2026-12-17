@@ -1,0 +1,156 @@
+{
+  "dataset": "nfcorpus",
+  "query_mode": "fp32",
+  "k": 100,
+  "env": {
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "threads": 1,
+    "faiss": "1.16.1"
+  },
+  "results": [
+    {
+      "method": "fp32",
+      "query_mode": "fp32",
+      "params": {},
+      "nDCG@10": 0.31667312754717813,
+      "RR@10": 0.5076539387684899,
+      "R@100": 0.3114503860264586,
+      "corpus_codes_mb": 5.32177734375,
+      "overhead_mb": 0.0,
+      "total_mb": 5.32177734375,
+      "compression_ratio": 1.0,
+      "codes_compression_ratio": 1.0,
+      "latency_ms_per_query": 0.5048131238388177
+    },
+    {
+      "method": "int8",
+      "query_mode": "fp32",
+      "params": {},
+      "nDCG@10": 0.3157500034741173,
+      "RR@10": 0.5070826576244534,
+      "R@100": 0.3115227099749328,
+      "corpus_codes_mb": 1.3304443359375,
+      "overhead_mb": 0.00146484375,
+      "total_mb": 1.3319091796875,
+      "compression_ratio": 3.995600769865274,
+      "codes_compression_ratio": 4.0,
+      "latency_ms_per_query": 0.8796765665633038
+    },
+    {
+      "method": "binary",
+      "query_mode": "fp32",
+      "params": {},
+      "nDCG@10": 0.295180893231228,
+      "RR@10": 0.4943916162956412,
+      "R@100": 0.29433745494687996,
+      "corpus_codes_mb": 0.1663055419921875,
+      "overhead_mb": 0.0,
+      "total_mb": 0.1663055419921875,
+      "compression_ratio": 32.0,
+      "codes_compression_ratio": 32.0,
+      "latency_ms_per_query": 1.3245271021676408
+    },
+    {
+      "method": "pq_m8",
+      "query_mode": "fp32",
+      "params": {
+        "M": 8,
+        "nbits": 8
+      },
+      "nDCG@10": 0.23990926810993657,
+      "RR@10": 0.3696692712172588,
+      "R@100": 0.2847745608418331,
+      "corpus_codes_mb": 0.02771759033203125,
+      "overhead_mb": 0.375,
+      "total_mb": 0.40271759033203125,
+      "compression_ratio": 13.214663256606991,
+      "codes_compression_ratio": 192.0,
+      "latency_ms_per_query": 0.17685048297205208
+    },
+    {
+      "method": "pq_m16",
+      "query_mode": "fp32",
+      "params": {
+        "M": 16,
+        "nbits": 8
+      },
+      "nDCG@10": 0.26596199402869086,
+      "RR@10": 0.43107646567398894,
+      "R@100": 0.2881137016238885,
+      "corpus_codes_mb": 0.0554351806640625,
+      "overhead_mb": 0.375,
+      "total_mb": 0.4304351806640625,
+      "compression_ratio": 12.36371370839094,
+      "codes_compression_ratio": 96.0,
+      "latency_ms_per_query": 0.155056786377337
+    },
+    {
+      "method": "pq_m32",
+      "query_mode": "fp32",
+      "params": {
+        "M": 32,
+        "nbits": 8
+      },
+      "nDCG@10": 0.29886296468487494,
+      "RR@10": 0.4711693449309548,
+      "R@100": 0.30539470174600014,
+      "corpus_codes_mb": 0.110870361328125,
+      "overhead_mb": 0.375,
+      "total_mb": 0.485870361328125,
+      "compression_ratio": 10.953080836630864,
+      "codes_compression_ratio": 48.0,
+      "latency_ms_per_query": 0.1663280959749587
+    },
+    {
+      "method": "pq_m48",
+      "query_mode": "fp32",
+      "params": {
+        "M": 48,
+        "nbits": 8
+      },
+      "nDCG@10": 0.30754201947789106,
+      "RR@10": 0.49873458155191885,
+      "R@100": 0.30426416250074007,
+      "corpus_codes_mb": 0.1663055419921875,
+      "overhead_mb": 0.375,
+      "total_mb": 0.5413055419921875,
+      "compression_ratio": 9.83137420718816,
+      "codes_compression_ratio": 32.0,
+      "latency_ms_per_query": 0.22782720123855044
+    },
+    {
+      "method": "pq_m96",
+      "query_mode": "fp32",
+      "params": {
+        "M": 96,
+        "nbits": 8
+      },
+      "nDCG@10": 0.3140272358505917,
+      "RR@10": 0.5150363654233624,
+      "R@100": 0.316642655531155,
+      "corpus_codes_mb": 0.332611083984375,
+      "overhead_mb": 0.375,
+      "total_mb": 0.707611083984375,
+      "compression_ratio": 7.520765946435502,
+      "codes_compression_ratio": 16.0,
+      "latency_ms_per_query": 0.42949074613026356
+    },
+    {
+      "method": "pq_m192",
+      "query_mode": "fp32",
+      "params": {
+        "M": 192,
+        "nbits": 8
+      },
+      "nDCG@10": 0.314475335369241,
+      "RR@10": 0.50171875767851,
+      "R@100": 0.30930158739414315,
+      "corpus_codes_mb": 0.66522216796875,
+      "overhead_mb": 0.375,
+      "total_mb": 1.04022216796875,
+      "compression_ratio": 5.11600070410139,
+      "codes_compression_ratio": 8.0,
+      "latency_ms_per_query": 0.5947082229101254
+    }
+  ]
+}
