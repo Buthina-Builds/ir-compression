@@ -1,0 +1,275 @@
+% Paper draft (all sections). Use inside the official ACL template on Overleaf:
+% replace main.tex with this file and put custom.bib next to it.
+% Search this file for XX (numbers to fill from the result files) and TODO (text to write).
+% Check the final page count: 4-6 pages, references and appendix excluded.
+
+\documentclass[11pt]{article}
+\usepackage[review]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+
+\title{Embedding Compression for Efficient Dense Retrieval:\\
+Binary, Int8, and Product Quantization on SciFact and NFCorpus}
+\author{Author 1 \and Author 2 \and Author 3}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+% 150--200 words, must contain the main result as a number. Write last.
+Dense retrieval encodes documents as vectors, but storing them in float32 makes the index large.
+We study three post-hoc compression methods for fixed embeddings (int8 scalar quantization,
+binary quantization, and product quantization) and compare them with BM25 and uncompressed
+dense retrieval on SciFact and NFCorpus from BEIR.
+With one encoder (all-MiniLM-L6-v2) and one shared evaluation code, we measure nDCG@10,
+Recall@100, MRR@10, index size, and search latency, and test differences with paired significance tests.
+% TODO: fill with the real findings, for example:
+% Int8 keeps XX\% of the fp32 nDCG@10 at 4$\times$ smaller index; binary quantization reaches
+% 32$\times$ compression but loses XX nDCG@10 points (significant on XX); PQ with M=XX subvectors
+% retains XX\% of fp32 quality at XX$\times$ compression. Compressing the queries as well changes nDCG@10 by XX.
+TODO
+\end{abstract}
+
+\section{Introduction}
+
+Information retrieval (IR) systems find relevant documents for a user query
+from a large collection. Classical lexical methods such as BM25
+\citep{robertson2009probabilistic} match query and document terms and remain
+strong baselines, especially on domain-specific collections
+\citep{thakur2021beir}. Dense retrieval instead encodes queries and documents
+into low-dimensional vectors with a neural encoder and ranks documents by vector
+similarity \citep{karpukhin2020dense, reimers2019sentence}. Dense models capture
+semantic similarity beyond exact term overlap, but they introduce a practical
+cost: every document must be stored as a vector, and a collection of millions of
+documents with 384 or more float32 dimensions per vector requires a large amount
+of memory.
+
+Embedding compression reduces this cost by storing each vector with fewer bits.
+Common approaches include binary quantization, which keeps one bit per
+dimension \citep{yamada2021efficient}, scalar quantization to 8-bit integers,
+and product quantization (PQ), which splits each vector into sub-vectors and
+replaces each by the index of its nearest centroid \citep{jegou2011product}.
+For a 384-dimensional float32 vector (1,536 bytes), int8 storage is 4$\times$ smaller,
+binary storage is 32$\times$ smaller, and PQ with $M$ one-byte codes is $1536/M$ times smaller
+(for example 192$\times$ for $M{=}8$). These savings may come with lower ranking quality.
+How large this trade-off is depends on the dataset and the compression setting,
+and it is rarely reported together with memory and latency under identical conditions.
+
+In this work we present a controlled comparison of these compression methods.
+We use one fixed encoder (all-MiniLM-L6-v2) with normalized embeddings and a
+fixed random seed, two BEIR datasets from the scientific and biomedical domains,
+SciFact \citep{wadden2020fact} and NFCorpus \citep{boteva2016full}, and the
+same evaluation measures computed with a single shared implementation
+\citep{macavaney2022streamlining}. We compare every compressed system against
+BM25 and uncompressed fp32 dense retrieval, and we use paired significance tests
+\citep{smucker2007comparison} to judge whether observed differences are real.
+We ask three research questions:
+\begin{itemize}
+  \item \textbf{RQ1.} How much ranking quality (nDCG@10, Recall@100, MRR@10) do int8, binary, and PQ
+  compression lose relative to uncompressed fp32 embeddings, and are the differences statistically significant?
+  \item \textbf{RQ2.} How much index memory and search time do the methods save in return?
+  \item \textbf{RQ3.} Does compressing the queries as well as the documents change the answer?
+\end{itemize}
+
+Our contributions are:
+\begin{itemize}
+  \item A reproducible benchmark of binary, int8, and PQ compression of dense
+  embeddings against BM25 and fp32 dense retrieval on SciFact and NFCorpus.
+  \item A joint analysis of ranking quality (nDCG@10, Recall@100, MRR@10),
+  memory (MB), and latency for each configuration.
+  \item Statistical significance results based on per-query nDCG@10, together
+  with released code and TREC-format run files.
+\end{itemize}
+
+\section{Related Work}
+% TODO: add 2-3 recent works (2022 or later) on embedding quantization / dimensionality reduction for
+% retrieval (e.g. Matryoshka-style truncation) and say how our setting differs. Take the BibTeX from Google Scholar
+% and check that each paper really says what we attribute to it.
+
+\paragraph{Sparse and dense retrieval.}
+BM25 \citep{robertson2009probabilistic} is a lexical ranking function based on
+term frequency and inverse document frequency, and it is a robust baseline
+across many domains. Neural dense retrievers such as DPR
+\citep{karpukhin2020dense} train a bi-encoder so that relevant query--passage
+pairs have high inner product. Sentence-BERT \citep{reimers2019sentence}
+provides efficient sentence embeddings, and compact distilled models such as
+MiniLM \citep{wang2020minilm} make encoding fast. The BEIR benchmark
+\citep{thakur2021beir} evaluates retrievers zero-shot across diverse datasets
+and shows that BM25 is often competitive with dense models out of domain, which
+motivates including it as a baseline here.
+
+\paragraph{Embedding compression for retrieval.}
+Product quantization \citep{jegou2011product} compresses vectors by quantizing
+sub-spaces independently and is widely used for approximate nearest neighbor
+search, with efficient implementations available in libraries such as Faiss
+\citep{johnson2019billion}. Optimized variants learn a rotation to reduce
+quantization error \citep{ge2013optimized}. For dense retrieval specifically,
+binary passage retriever (BPR) learns hash-like binary codes for passages and
+reduces the index size substantially while keeping accuracy close to
+uncompressed retrieval \citep{yamada2021efficient}. Other work trains the
+encoder jointly with the quantizer, as in JPQ \citep{zhan2021jointly} and
+RepCONC \citep{zhan2022learning}. In contrast to these training-based methods,
+we study post-hoc compression of fixed embeddings, which requires no
+re-training of the encoder.
+
+\paragraph{Evaluation and significance testing.}
+Reliable comparison of retrieval systems requires standard measures and
+statistical testing. We compute measures with ir\_measures
+\citep{macavaney2022streamlining}. \citet{smucker2007comparison} compared five
+significance tests on TREC runs and found little practical difference between the paired
+t-test, the randomization test, and the bootstrap test, while cautioning against the Wilcoxon
+and sign tests. % CHECK this sentence against the paper before submission.
+We therefore use a paired t-test and a paired randomization test, and do not rely on the Wilcoxon test.
+
+\section{Method}
+
+\paragraph{Setting.}
+Let $\mathbf{d}_i \in \mathbb{R}^{384}$ be the L2-normalized embedding of document $i$ and
+$\mathbf{q}$ the embedding of a query. The uncompressed reference scores a document by the inner product
+$s(\mathbf{q},\mathbf{d}_i)=\mathbf{q}^{\top}\mathbf{d}_i$, which equals the cosine similarity.
+All methods use exhaustive (flat) search over the corpus and return the top 100 documents.
+By default only the documents are compressed and the query stays in float32 (asymmetric scoring).
+
+\paragraph{Int8.}
+For each dimension $j$ we compute a scale $\sigma_j=\max_i |d_{ij}|/127$ on the corpus and store
+$c_{ij}=\mathrm{clip}(\mathrm{round}(d_{ij}/\sigma_j),-127,127)$ as one byte. The score is
+$\sum_j q_j\,\sigma_j\,c_{ij}$. The index stores $N{\times}384$ bytes plus 384 scales.
+
+\paragraph{Binary.}
+We keep one bit per dimension, $b_{ij}=\mathbb{1}[d_{ij}>0]$, packed eight per byte (48 bytes per document).
+With an fp32 query, the score is $\mathbf{q}^{\top}(2\mathbf{b}_i-1)$. When the query is also compressed,
+we binarize it in the same way and use the Hamming distance $h$ with score $1-2h/384$.
+
+\paragraph{Product quantization.}
+PQ splits each vector into $M$ sub-vectors of $384/M$ dimensions and learns 256 centroids per sub-space
+with k-means on the corpus embeddings (Faiss, seed 42). Each document is stored as $M$ one-byte
+centroid indices plus a shared codebook. An fp32 query is scored against the centroids with
+asymmetric distance computation (inner product). With a compressed query, the query is first encoded
+and decoded through the same codebook.
+
+\paragraph{Choosing $M$.}
+Learned parameters (int8 scales and PQ codebooks) use only corpus embeddings, never relevance labels.
+We pick $M$ on the dev split (train split for SciFact) as the smallest index whose nDCG@10 is
+within 2\% (relative) of the dev fp32 nDCG@10, from $M\in\{8,16,32,48,96,192\}$.
+Selected values: $M{=}$XX (SciFact), $M{=}$XX (NFCorpus).
+
+\paragraph{Memory and latency.}
+Memory is the number of bytes actually stored: codes plus scales or codebooks.
+We report the total compression ratio and the codes-only ratio, because the PQ codebook is a fixed cost
+that dominates on small corpora. Latency is the median over three passes of the mean single-query
+search time on one CPU thread; it excludes the neural query encoder.
+
+\section{Experimental Setup}
+
+\paragraph{Datasets.}
+SciFact \citep{wadden2020fact} (5,183 documents, 300 test queries) and NFCorpus
+\citep{boteva2016full} (3,633 documents, 323 test queries) from BEIR \citep{thakur2021beir}.
+A document is its title followed by its text. Hyperparameters are tuned on the dev split only
+(the train split for SciFact, which has no dev split, and the dev split for NFCorpus);
+every test split is run once.
+
+\paragraph{Baselines.}
+BM25 (\texttt{bm25s}, English stop-word removal and stemming) with $k_1\in\{0.6,0.9,1.2,1.5,1.8\}$ and
+$b\in\{0.4,0.6,0.75,0.9\}$ tuned by grid search on dev nDCG@10, giving $(k_1,b)=(1.5,0.4)$ for SciFact and
+$(1.5,0.6)$ for NFCorpus. The dense baseline is all-MiniLM-L6-v2 with normalized float32 embeddings and exact
+inner-product search; it is used zero-shot, without tuning, with seed 42.
+
+\paragraph{Measures.}
+nDCG@10, Recall@100, and MRR@10, computed with ir\_measures \citep{macavaney2022streamlining}.
+
+\paragraph{Significance.}
+We compare each system with uncompressed fp32 dense retrieval on per-query nDCG@10 using a paired
+t-test and a paired randomization test (100,000 random sign flips, seed 42). $p$-values are corrected
+with the Holm method over all comparisons within a dataset. We mark $p<0.05$ with $^{*}$ and $p<0.01$
+with $^{**}$ (Holm-adjusted randomization $p$).
+
+\paragraph{Hardware.}
+Embeddings were computed on one NVIDIA Tesla T4 GPU (Google Colab). Compression, search, and latency
+measurements ran on CPU ([CPU MODEL]) with one thread. Library versions are pinned in \texttt{requirements.txt}.
+
+\section{Results}
+% TODO: interpret the numbers (say WHY a method wins or loses), do not only list them.
+% Bold the best value in every column. Fill XX from runs/*_compression.json and significance/*.csv.
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lcccccc}
+\hline
+ & \multicolumn{3}{c}{SciFact} & \multicolumn{3}{c}{NFCorpus} \\
+System & nDCG@10 & R@100 & MRR@10 & nDCG@10 & R@100 & MRR@10 \\
+\hline
+BM25 & 0.678 & 0.913 & 0.645 & 0.322 & 0.250 & 0.532 \\
+Dense fp32 & 0.645 & 0.925 & 0.605 & 0.316 & 0.312 & 0.508 \\
+Int8 & XX & XX & XX & XX & XX & XX \\
+Binary & XX & XX & XX & XX & XX & XX \\
+PQ ($M{=}$XX) & XX & XX & XX & XX & XX & XX \\
+\hline
+\end{tabular}
+\caption{Retrieval quality on the test sets (queries kept in fp32). $^{*}$/$^{**}$: significantly different
+from Dense fp32 on nDCG@10 (Holm-adjusted $p<0.05$/$0.01$). Best value per column in bold.}
+\label{tab:main}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcccc}
+\hline
+ & \multicolumn{2}{c}{Size} & \multicolumn{2}{c}{ms/query} \\
+System & MB & codes-only & Sci. & NFC. \\
+\hline
+Dense fp32 & XX & 1$\times$ & XX & XX \\
+Int8 & XX & XX$\times$ & XX & XX \\
+Binary & XX & XX$\times$ & XX & XX \\
+PQ ($M{=}$XX) & XX & XX$\times$ & XX & XX \\
+\hline
+\end{tabular}
+\caption{Index size (SciFact; total MB and codes-only compression ratio) and mean single-query
+search latency on one CPU thread. Int8 and binary run on numpy and PQ on Faiss, so latencies are indicative only.}
+\label{tab:cost}
+\end{table}
+
+\paragraph{Ablations.}
+% TODO: (a) asymmetric vs. compressed queries (runs/*_compression_symq.json), (b) PQ with different M
+% (trade-off figure: nDCG@10 vs. index size, from --curve), (c) optional: binary threshold.
+
+\section{Analysis}
+% TODO (required by the course):
+% - Error analysis: at least 3 concrete queries whose rank got worse after compression, with an explanation
+%   (use significance/*_per_query.csv to find the queries with the largest drop).
+% - Query-type breakdown: e.g. short vs. long queries, or by the number of relevant documents.
+% - Say why things work or fail (for example: why int8 loses almost nothing, why binary loses more).
+TODO
+
+\section{Conclusion and Limitations}
+% TODO: answer RQ1--RQ3 in 3--4 sentences with numbers.
+TODO
+
+\paragraph{Limitations.}
+% Update this list if the final setup changes.
+(1) Two small collections (5,183 and 3,633 documents) from scientific and biomedical domains; absolute savings
+are small and the results may not transfer to collections with millions of documents or to other domains.
+(2) A single 384-dimensional encoder; other encoders may be more or less robust to compression.
+(3) Only post-hoc compression of fixed embeddings; training-aware methods are not evaluated.
+(4) Search is exhaustive; we do not combine compression with approximate nearest neighbor indexes.
+(5) PQ codebooks are trained on fewer vectors than the 9,984 that Faiss recommends for 256 centroids.
+(6) Binary codes use a fixed threshold at zero and no re-scoring with full-precision vectors.
+(7) Latency compares different backends (numpy and Faiss), excludes query encoding, and uses one CPU thread,
+so it does not predict production performance.
+(8) With 300 and 323 queries, the significance tests have limited power for small differences.
+
+\section*{Author Contributions}
+% TODO: names. Suggested split.
+Author 1: data, BM25 and dense baselines, embeddings, evaluation pipeline, Experimental Setup.
+Author 2: compression methods, tuning, experiments, ablations, Method and Results.
+Author 3: significance tests, error analysis, Introduction, Related Work, Analysis, Limitations, repository and README.
+
+\bibliography{custom}
+\bibliographystyle{acl_natbib}
+
+\end{document}
